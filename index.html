@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Piikkiselkä</title>
+<style>
+body{margin:0;background:#14232b;color:#e8f4f0;font-family:system-ui,sans-serif;display:grid;place-content:center;min-height:100vh;text-align:center;padding:24px;box-sizing:border-box}
+h1{font-size:44px;margin:0 0 12px}button{font:inherit;font-size:24px;padding:16px 36px;border:0;border-radius:6px;background:#49e0d0;color:#06201d}
+canvas{position:fixed;left:-9999px}
+</style></head><body>
+<h1>Piikkiselkä</h1><p id="info">Avaa VR-laseilla</p><button id="go" hidden>Enter VR</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),S=5;
+const R=new T.WebGLRenderer({antialias:true});R.xr.enabled=true;R.shadowMap.enabled=true;R.setSize(innerWidth,innerHeight);document.body.appendChild(R.domElement);
+const scene=new T.Scene();scene.background=new T.Color(0x7d97a8);scene.fog=new T.Fog(0x7d97a8,40,160);
+const cam=new T.PerspectiveCamera(75,1,.1,900),rig=new T.Group();rig.scale.setScalar(S);rig.add(cam);scene.add(rig);
+scene.add(new T.HemisphereLight(0xcfe6ff,0x3a3428,.8));
+const sun=new T.DirectionalLight(0xffdfb0,1);sun.position.set(20,40,10);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50});scene.add(sun);
+function mesh(g,c,p,x=0,y=0,z=0){const m=new T.Mesh(g,new T.MeshStandardMaterial({color:c,roughness:.8}));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+const box=(w,h,d,c,p,x,y,z)=>mesh(new T.BoxGeometry(w,h,d),c,p,x,y,z);
+const cone=(r,h,c,p,x,y,z)=>mesh(new T.ConeGeometry(r,h,6),c,p,x,y,z);
+box(200,1,200,0x454a48,scene,0,-.5,0);
+const houses=[],rocks=[];
+for(let i=0;i<60;i++){const a=i*2.4,r=14+i*.7,h=2+Math.random()*7,b=box(2.5,h,2.5,[0x8c8478,0x6f7b86,0x9a7b66][i%3],scene,Math.cos(a)*r,h/2,Math.sin(a)*r);
+ for(let y=-h/2+1;y<h/2;y+=1.5)box(2.55,.4,2.55,0xffd98a,b,0,y,0);houses.push(b)}
+for(let i=0;i<14;i++){const m=mesh(new T.DodecahedronGeometry(.6),0x5d564e,scene,Math.random()*20-10,.6,-4-Math.random()*8);m.userData.v=V();rocks.push(m)}
+// vihollinen
+const foe=new T.Group(),body=new T.Group();foe.add(body);scene.add(foe);
+const skin=0x7a3d55;
+box(3,3.4,2,skin,body,0,3.8,0);box(2,1.6,2,skin,body,0,6.3,.3);box(1.7,.4,1.2,0x2a1018,body,0,5.8,1.2);
+for(const s of[-1,1]){box(1.1,2.2,1.3,skin,body,s,1.1,0);box(.9,3,.9,skin,body,s*2.1,3.8,.3);box(.35,.3,.1,0xffe14d,body,s*.5,6.7,1.32);cone(.3,1.4,0xddd3c0,body,s*.8,7.5,0)
+ for(let k=0;k<3;k++)cone(.1,.5,0xffffff,body,s*(.2+k*.25),6.05,1.75).rotation.x=Math.PI}
+const core=mesh(new T.SphereGeometry(.5,12,12),0x49e0d0,body,0,4,1.05);core.material.emissive.set(0x1a8f84);
+// piikkiselän omat kourat
+const hands=[0,1].map(i=>{const c=R.xr.getController(i),g=R.xr.getControllerGrip(i);rig.add(c,g);
+ const h={c,g,last:V(),vel:V(),held:null,cool:0,src:null,squeeze:false,pos:V()};
+ box(.14,.11,.18,0x33594a,g,0,0,0);box(.11,.11,.3,0x2b4a3e,g,0,0,.22);
+ for(let k=-1;k<2;k++)cone(.025,.14,0xeee6d0,g,k*.045,0,-.15).rotation.x=-Math.PI/2;
+ c.addEventListener('connected',e=>h.src=e.data);
+ c.addEventListener('squeezestart',()=>{h.squeeze=true;grab(h)});
+ c.addEventListener('squeezeend',()=>{h.squeeze=false;drop(h)});
+ c.addEventListener('selectstart',()=>{if(state!=='play')start()});
+ return h});
+// valikko ja näytöt
+const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const cx=cv.getContext('2d'),tex=new T.CanvasTexture(cv);
+const panel=new T.Mesh(new T.PlaneGeometry(1.4,.7),new T.MeshBasicMaterial({map:tex,transparent:true,depthTest:false}));panel.renderOrder=9;rig.add(panel);
+let state='menu',hp=100,foeHp=100,stun=0,down=0,shake=0,attack=2,shown='';
+const fv=V();
+function draw(){const key=[state,hp,foeHp].join();if(key===shown)return;shown=key;cx.clearRect(0,0,1024,512);cx.textAlign='center';cx.fillStyle='#fff';
+ if(state==='play'){cx.font='bold 44px sans-serif';cx.fillText('Sinä '+hp+'    Vihollinen '+foeHp,512,60)}
+ else{cx.fillStyle='#14232bee';cx.fillRect(0,0,1024,512);cx.fillStyle='#49e0d0';cx.font='bold 90px sans-serif';cx.fillText(state==='win'?'Voitit!':state==='lose'?'Hävisit':'Piikkiselkä',512,130);
+  cx.fillStyle='#fff';cx.font='38px sans-serif';['Liipaisin: aloita','Sivunappi: tartu ja heitä','Heilauta kättä: lyö','Vasen sauva: liiku, oikea: käänny','B tai Y: valikko'].forEach((t,i)=>cx.fillText(t,512,220+i*60))}
+ tex.needsUpdate=true}
+function start(){state='play';hp=foeHp=100;stun=down=0;fv.set(0,0,0);foe.position.set(0,0,-16);body.rotation.set(0,0,0);rig.position.set(0,0,0);rig.rotation.set(0,0,0);core.visible=true;houses.forEach(b=>{b.userData.fall=false;b.rotation.set(0,0,0);b.position.y=b.geometry.parameters.height/2})}
+const near=p=>Math.hypot(p.x-foe.position.x,p.z-foe.position.z)<2.8&&p.y>foe.position.y-.5&&p.y<foe.position.y+8;
+function buzz(h,s){const a=h.src&&h.src.gamepad&&h.src.gamepad.hapticActuators;if(a&&a[0])a[0].pulse(s,80)}
+function hurt(n){foeHp=Math.max(0,foeHp-n);shake=.5;stun+=n;if(stun>=24||!foeHp){down=3.5;stun=0}if(!foeHp)state='win'}
+function grab(h){if(state!=='play')return;const r=rocks.find(m=>m.position.distanceTo(h.pos)<1.6);if(r){h.held=r}else if(near(h.pos)){h.held=foe;shake=.4}buzz(h,.6)}
+function drop(h){const o=h.held;h.held=null;if(!o)return;if(o===foe){fv.copy(h.vel).clampLength(0,30);down=3.5;if(fv.length()>8)hurt(15)}else o.userData.v.copy(h.vel).clampLength(0,40)}
+let turned=false,prev=performance.now();
+function step(){const now=performance.now(),dt=Math.min((now-prev)/1000,.05);prev=now;
+ const head=V().setFromMatrixPosition(cam.matrixWorld),look=cam.getWorldDirection(V()).setY(0).normalize();
+ for(const h of hands){const local=h.g.position.clone();h.vel.copy(local).sub(h.last).multiplyScalar(S/Math.max(dt,.001)).applyQuaternion(rig.quaternion);h.last.copy(local);h.g.getWorldPosition(h.pos);h.cool-=dt;
+  const gp=h.src&&h.src.gamepad;if(gp){const x=gp.axes[2]||0,y=gp.axes[3]||0;
+   if(gp.buttons[5]&&gp.buttons[5].pressed)state='menu';
+   if(h.src.handedness==='left'&&state==='play'&&Math.hypot(x,y)>.15){const right=V(-look.z,0,look.x);rig.position.addScaledVector(look,-y*7*dt).addScaledVector(right,x*7*dt)}
+   if(h.src.handedness==='right'){if(Math.abs(x)>.7&&!turned){const a=-Math.sign(x)*Math.PI/6,o=rig.position.clone().sub(head).setY(0);rig.position.add(o.clone().applyAxisAngle(V(0,1,0),a).sub(o));rig.rotation.y+=a;turned=true}if(Math.abs(x)<.3)turned=false}}
+  if(h.held&&h.held!==foe){h.held.position.copy(h.pos)}
+  if(h.held===foe){foe.position.addScaledVector(h.vel,dt);foe.position.y=Math.max(0,foe.position.y)}
+  const sp=h.vel.length();
+  if(state==='play'&&!h.squeeze&&h.cool<0&&sp>12){
+   if(near(h.pos)){hurt(8);fv.addScaledVector(h.vel,.25).setY(0);buzz(h,1);h.cool=.4}
+   for(const b of houses)if(!b.userData.fall&&Math.abs(h.pos.x-b.position.x)<1.8&&Math.abs(h.pos.z-b.position.z)<1.8&&h.pos.y<b.geometry.parameters.height){b.userData.fall=true;buzz(h,1)}}}
+ for(const b of houses)if(b.userData.fall&&b.position.y>-6){b.position.y-=4*dt;b.rotation.z+=.3*dt}
+ for(const r of rocks){if(hands.some(h=>h.held===r))continue;const v=r.userData.v;v.y-=20*dt;r.position.addScaledVector(v,dt);
+  if(state==='play'&&v.length()>10&&near(r.position)){hurt(10);v.multiplyScalar(-.2)}
+  if(r.position.y<.6){r.position.y=.6;v.y=Math.abs(v.y)*.3;v.x*=.9;v.z*=.9}}
+ const held=hands.some(h=>h.held===foe);
+ if(!held){fv.y-=20*dt;foe.position.addScaledVector(fv,dt);if(foe.position.y<0){if(fv.y<-12&&state==='play')hurt(10);foe.position.y=0;fv.y=0;fv.x*=.9;fv.z*=.9}}
+ down-=dt;shake=Math.max(0,shake-dt);
+ const lying=down>0||state==='win';
+ body.rotation.x+=((lying?-1.5:0)-body.rotation.x)*Math.min(1,dt*(lying?5:2));
+ body.position.x=Math.sin(now*.06)*shake*.5;
+ if(state==='play'&&!lying&&!held&&foe.position.y<.1){const dx=head.x-foe.position.x,dz=head.z-foe.position.z,d=Math.hypot(dx,dz);foe.rotation.y=Math.atan2(dx,dz);
+  if(d>5){foe.position.x+=dx/d*2.5*dt;foe.position.z+=dz/d*2.5*dt;body.position.y=Math.abs(Math.sin(now*.006))*.25;attack=1.5}
+  else{attack-=dt;body.position.z=attack<.3?1.2:0;if(attack<0){attack=2;hp=Math.max(0,hp-10);hands.forEach(h=>buzz(h,1));if(!hp)state='lose'}}}
+ draw();
+ const want=rig.worldToLocal(head.clone().addScaledVector(look,S*1.6));want.y+=state==='play'?.35:0;
+ panel.position.copy(want);panel.lookAt(head);
+ R.render(scene,cam)}
+const go=document.getElementById('go'),info=document.getElementById('info');
+if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(ok){go.hidden=false;info.textContent='Paina nappia ja aloita'}});
+go.onclick=async()=>{try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});await R.xr.setSession(s);state='menu';foe.position.set(0,0,-16);R.setAnimationLoop(step)}catch(e){info.textContent='VR ei käynnistynyt: '+e.message}};
+</script></body></html>
