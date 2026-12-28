@@ -26,20 +26,39 @@ for(let i=0;i<14;i++){const m=mesh(new T.DodecahedronGeometry(.6),0x5d564e,scene
 // vihollinen
 const foe=new T.Group(),body=new T.Group();foe.add(body);scene.add(foe);
 const skin=0x7a3d55;
-box(3,3.4,2,skin,body,0,3.8,0);box(2,1.6,2,skin,body,0,6.3,.3);box(1.7,.4,1.2,0x2a1018,body,0,5.8,1.2);
-for(const s of[-1,1]){box(1.1,2.2,1.3,skin,body,s,1.1,0);box(.9,3,.9,skin,body,s*2.1,3.8,.3);box(.35,.3,.1,0xffe14d,body,s*.5,6.7,1.32);cone(.3,1.4,0xddd3c0,body,s*.8,7.5,0)
- for(let k=0;k<3;k++)cone(.1,.5,0xffffff,body,s*(.2+k*.25),6.05,1.75).rotation.x=Math.PI}
+const ball=(r,c,p,x,y,z)=>mesh(new T.SphereGeometry(r,10,8),c,p,x,y,z);
+const piv=(p,x,y,z)=>{const g=new T.Group();g.position.set(x,y,z);p.add(g);return g};
+ball(1.6,skin,body,0,4,0).scale.set(1.1,1.2,.75);ball(1,skin,body,0,6.3,.3);box(1.5,.4,1.1,0x2a1018,body,0,5.8,1.1);
+for(let k=0;k<5;k++)cone(.35,1.2,0xddd3c0,body,0,6-k*.7,-1.2).rotation.x=-1.3;
+const legs=[],arms=[];
+for(const s of[-1,1]){const l=piv(body,s*.9,2.6,0);ball(.7,skin,l,0,-.5,0).scale.y=1.5;const kn=piv(l,0,-1.3,0);box(.9,1.3,.9,skin,kn,0,-.6,0);box(1.1,.4,1.6,skin,kn,0,-1.15,.35);l.knee=kn;legs.push(l);
+ const a=piv(body,s*2,5,0);ball(.75,skin,a,0,0,0);box(.8,1.6,.8,skin,a,0,-.8,0);const e=piv(a,0,-1.6,0);ball(.5,skin,e,0,0,0);box(.9,1.5,.9,skin,e,0,-.75,0);for(let k=-1;k<2;k++)cone(.18,.8,0xddd3c0,e,k*.3,-1.8,.1).rotation.x=Math.PI;a.elbow=e;arms.push(a);
+ box(.3,.2,.1,0xffe14d,body,s*.4,6.6,1.25);cone(.3,1.4,0xddd3c0,body,s*.7,7.4,0);for(let k=0;k<3;k++)cone(.1,.5,0xffffff,body,s*(.15+k*.22),6.05,1.6).rotation.x=Math.PI}
 const core=mesh(new T.SphereGeometry(.5,12,12),0x49e0d0,body,0,4,1.05);core.material.emissive.set(0x1a8f84);
 // piikkiselän omat kourat
 const hands=[0,1].map(i=>{const c=R.xr.getController(i),g=R.xr.getControllerGrip(i);rig.add(c,g);
  const h={c,g,last:V(),vel:V(),held:null,cool:0,src:null,squeeze:false,pos:V()};
- box(.14,.11,.18,0x33594a,g,0,0,0);box(.11,.11,.3,0x2b4a3e,g,0,0,.22);
- for(let k=-1;k<2;k++)cone(.025,.14,0xeee6d0,g,k*.045,0,-.15).rotation.x=-Math.PI/2;
+ const G=0x33594a,W=0x8d99a6,hand=piv(g,0,0,0);h.fingers=[];h.w=0;
+ ball(.09,G,hand,0,0,0).scale.set(1,.7,1.1);
+ for(let k=-1;k<2;k++){const f=piv(hand,k*.055,0,-.08);box(.042,.045,.09,G,f,0,0,-.045);const t=piv(f,0,0,-.09);cone(.025,.12,0xeee6d0,t,0,0,-.05).rotation.x=-Math.PI/2;f.tip=t;h.fingers.push(f)}
+ const ws=[0,1,2,3,4].map(()=>piv(g,0,0,-.05));h.weapons=[hand,...ws];ws.forEach(w=>{w.visible=false;box(.16,.14,.14,0x444b55,w,0,0,0)});
+ ball(.06,W,ws[0],0,0,-.1);
+ box(.03,.1,.9,0xcfd8e2,ws[1],0,0,-.55);box(.22,.05,.05,0xd0a13c,ws[1],0,0,-.11);
+ box(.08,.08,.5,0x6b4a2b,ws[2],0,0,-.3);box(.45,.28,.28,W,ws[2],0,0,-.62);
+ cone(.13,.55,W,ws[3],0,0,-.38).rotation.x=-Math.PI/2;h.drill=ws[3];
+ for(const r of[.07,.3])mesh(new T.CylinderGeometry(.11,.11,.12,10),0x49e0d0,ws[4],0,0,-r).rotation.x=Math.PI/2;box(.14,.14,.4,0x444b55,ws[4],0,0,-.22);
+ h.flail=ball(.55,0x30343a,scene,0,3,0);h.fv=V();h.links=[1,2,3,4].map(()=>ball(.14,W,scene,0,0,0));
+ h.upper=box(.13,.13,1,G,rig,0,0,0);h.fore=box(.11,.11,1,0x2b4a3e,rig,0,0,0);
  c.addEventListener('connected',e=>h.src=e.data);
  c.addEventListener('squeezestart',()=>{h.squeeze=true;grab(h)});
  c.addEventListener('squeezeend',()=>{h.squeeze=false;drop(h)});
- c.addEventListener('selectstart',()=>{if(state!=='play')start()});
+ c.addEventListener('selectstart',()=>{if(state!=='play')return start();if(h.w===5){const b=ball(.4,0x49e0d0,scene,0,0,0);b.material.emissive.set(0x49e0d0);b.position.copy(h.pos);b.v=V(0,0,-45).applyQuaternion(g.getWorldQuaternion(new T.Quaternion()));b.life=2;shots.push(b);buzz(h,1)}});
  return h});
+const shots=[],me=new T.Group();rig.add(me);const C=0x33594a;
+box(.5,.55,.28,C,me,0,-.55,.2);for(let k=0;k<4;k++)cone(.07,.35,0xeee6d0,me,0,-.3-k*.17,.45).rotation.x=1.2;
+const myLegs=[-1,1].map(x=>{const l=new T.Group();l.position.set(x*.2,-.85,.2);me.add(l);box(.24,.6,.26,C,l,0,-.3,0);box(.3,.12,.4,C,l,0,-.65,-.06);return l});
+function bone(m,a,b){m.position.copy(a).add(b).multiplyScalar(.5);m.scale.z=a.distanceTo(b);m.lookAt(rig.localToWorld(b.clone()))}
+let walk=0;
 // valikko ja näytöt
 const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const cx=cv.getContext('2d'),tex=new T.CanvasTexture(cv);
 const panel=new T.Mesh(new T.PlaneGeometry(1.4,.7),new T.MeshBasicMaterial({map:tex,transparent:true,depthTest:false}));panel.renderOrder=9;rig.add(panel);
@@ -48,27 +67,35 @@ const fv=V();
 function draw(){const key=[state,hp,foeHp].join();if(key===shown)return;shown=key;cx.clearRect(0,0,1024,512);cx.textAlign='center';cx.fillStyle='#fff';
  if(state==='play'){cx.font='bold 44px sans-serif';cx.fillText('Sinä '+hp+'    Vihollinen '+foeHp,512,60)}
  else{cx.fillStyle='#14232bee';cx.fillRect(0,0,1024,512);cx.fillStyle='#49e0d0';cx.font='bold 90px sans-serif';cx.fillText(state==='win'?'Voitit!':state==='lose'?'Hävisit':'Piikkiselkä',512,130);
-  cx.fillStyle='#fff';cx.font='38px sans-serif';['Liipaisin: aloita','Sivunappi: tartu ja heitä','Heilauta kättä: lyö','Vasen sauva: liiku, oikea: käänny','B tai Y: valikko'].forEach((t,i)=>cx.fillText(t,512,220+i*60))}
+  cx.fillStyle='#fff';cx.font='38px sans-serif';['Liipaisin: aloita','Sivunappi: tartu ja heitä','Heilauta kättä: lyö','Vasen sauva: liiku, oikea: käänny','A/X: vaihda ase, B/Y: valikko'].forEach((t,i)=>cx.fillText(t,512,210+i*55))}
  tex.needsUpdate=true}
 function start(){state='play';hp=foeHp=100;stun=down=0;fv.set(0,0,0);foe.position.set(0,0,-16);body.rotation.set(0,0,0);rig.position.set(0,0,0);rig.rotation.set(0,0,0);core.visible=true;houses.forEach(b=>{b.userData.fall=false;b.rotation.set(0,0,0);b.position.y=b.geometry.parameters.height/2})}
 const near=p=>Math.hypot(p.x-foe.position.x,p.z-foe.position.z)<2.8&&p.y>foe.position.y-.5&&p.y<foe.position.y+8;
 function buzz(h,s){const a=h.src&&h.src.gamepad&&h.src.gamepad.hapticActuators;if(a&&a[0])a[0].pulse(s,80)}
 function hurt(n){foeHp=Math.max(0,foeHp-n);shake=.5;stun+=n;if(stun>=24||!foeHp){down=3.5;stun=0}if(!foeHp)state='win'}
-function grab(h){if(state!=='play')return;const r=rocks.find(m=>m.position.distanceTo(h.pos)<1.6);if(r){h.held=r}else if(near(h.pos)){h.held=foe;shake=.4}buzz(h,.6)}
+function grab(h){if(state!=='play'||h.w)return;const r=rocks.find(m=>m.position.distanceTo(h.pos)<1.6);if(r){h.held=r}else if(near(h.pos)){h.held=foe;shake=.4}buzz(h,.6)}
 function drop(h){const o=h.held;h.held=null;if(!o)return;if(o===foe){fv.copy(h.vel).clampLength(0,30);down=3.5;if(fv.length()>8)hurt(15)}else o.userData.v.copy(h.vel).clampLength(0,40)}
 let turned=false,prev=performance.now();
+const x0=(g,i)=>g.axes[i]||0;
 function step(){const now=performance.now(),dt=Math.min((now-prev)/1000,.05);prev=now;
  const head=V().setFromMatrixPosition(cam.matrixWorld),look=cam.getWorldDirection(V()).setY(0).normalize();
  for(const h of hands){const local=h.g.position.clone();h.vel.copy(local).sub(h.last).multiplyScalar(S/Math.max(dt,.001)).applyQuaternion(rig.quaternion);h.last.copy(local);h.g.getWorldPosition(h.pos);h.cool-=dt;
-  const gp=h.src&&h.src.gamepad;if(gp){const x=gp.axes[2]||0,y=gp.axes[3]||0;
+  h.cool2=(h.cool2||0)-dt;const gp=h.src&&h.src.gamepad;let trig=0;if(gp){trig=gp.buttons[0]?gp.buttons[0].value:0;
+   const ab=!!(gp.buttons[4]&&gp.buttons[4].pressed);if(ab&&!h.ab){h.drop=drop(h);h.w=(h.w+1)%6;h.weapons.forEach((w,i)=>w.visible=i===h.w);h.flail.position.copy(h.pos);h.fv.set(0,0,0);buzz(h,.4)}h.ab=ab;
+   if(h.src.handedness==='left'&&Math.hypot(x0(gp,2),x0(gp,3))>.15)walk+=dt*9;const x=gp.axes[2]||0,y=gp.axes[3]||0;
    if(gp.buttons[5]&&gp.buttons[5].pressed)state='menu';
    if(h.src.handedness==='left'&&state==='play'&&Math.hypot(x,y)>.15){const right=V(-look.z,0,look.x);rig.position.addScaledVector(look,-y*7*dt).addScaledVector(right,x*7*dt)}
    if(h.src.handedness==='right'){if(Math.abs(x)>.7&&!turned){const a=-Math.sign(x)*Math.PI/6,o=rig.position.clone().sub(head).setY(0);rig.position.add(o.clone().applyAxisAngle(V(0,1,0),a).sub(o));rig.rotation.y+=a;turned=true}if(Math.abs(x)<.3)turned=false}}
   if(h.held&&h.held!==foe){h.held.position.copy(h.pos)}
   if(h.held===foe){foe.position.addScaledVector(h.vel,dt);foe.position.y=Math.max(0,foe.position.y)}
-  const sp=h.vel.length();
-  if(state==='play'&&!h.squeeze&&h.cool<0&&sp>12){
-   if(near(h.pos)){hurt(8);fv.addScaledVector(h.vel,.25).setY(0);buzz(h,1);h.cool=.4}
+  h.fingers.forEach(f=>{f.rotation.x=-trig*1.1;f.tip.rotation.x=-trig*1.2});h.drill.rotation.z+=dt*(trig>.3?30:2);
+  const tip=h.w>1&&h.w<5?h.g.localToWorld(V(0,0,-.6)):h.pos.clone();
+  const isBall=h.w===1;h.flail.visible=isBall;h.links.forEach(l=>l.visible=isBall);
+  if(isBall){const f=h.flail.position,old=f.clone();h.fv.y-=25*dt;h.fv.multiplyScalar(.99);f.addScaledVector(h.fv,dt);const d=f.clone().sub(h.pos);if(d.length()>3)f.copy(h.pos).add(d.setLength(3));f.y=Math.max(.55,f.y);h.fv.copy(f).sub(old).divideScalar(Math.max(dt,.001));tip.copy(f);h.links.forEach((l,i)=>l.position.copy(h.pos).lerp(f,(i+1)/5))}
+  const sp=isBall?h.fv.length():h.vel.length();
+  if(state==='play'&&h.w===4&&trig>.3&&h.cool2<0&&near(tip)){hurt(2);buzz(h,.8);h.cool2=.15}
+  if(state==='play'&&!h.squeeze&&h.cool<0&&sp>12&&h.w<4){
+   if(near(tip)){hurt([trig>.5?10:6,16,14,18][h.w]);fv.addScaledVector(isBall?h.fv:h.vel,.2).setY(0);buzz(h,1);h.cool=.4}
    for(const b of houses)if(!b.userData.fall&&Math.abs(h.pos.x-b.position.x)<1.8&&Math.abs(h.pos.z-b.position.z)<1.8&&h.pos.y<b.geometry.parameters.height){b.userData.fall=true;buzz(h,1)}}}
  for(const b of houses)if(b.userData.fall&&b.position.y>-6){b.position.y-=4*dt;b.rotation.z+=.3*dt}
  for(const r of rocks){if(hands.some(h=>h.held===r))continue;const v=r.userData.v;v.y-=20*dt;r.position.addScaledVector(v,dt);
@@ -80,9 +107,15 @@ function step(){const now=performance.now(),dt=Math.min((now-prev)/1000,.05);pre
  const lying=down>0||state==='win';
  body.rotation.x+=((lying?-1.5:0)-body.rotation.x)*Math.min(1,dt*(lying?5:2));
  body.position.x=Math.sin(now*.06)*shake*.5;
+ let la=[0,0],aa=[0,0],ea=[-.3,-.3];
+ for(let i=shots.length-1;i>=0;i--){const b=shots[i];b.position.addScaledVector(b.v,dt);b.life-=dt;if(state==='play'&&near(b.position)){hurt(12);b.life=0}if(b.life<0){scene.remove(b);shots.splice(i,1)}}
  if(state==='play'&&!lying&&!held&&foe.position.y<.1){const dx=head.x-foe.position.x,dz=head.z-foe.position.z,d=Math.hypot(dx,dz);foe.rotation.y=Math.atan2(dx,dz);
-  if(d>5){foe.position.x+=dx/d*2.5*dt;foe.position.z+=dz/d*2.5*dt;body.position.y=Math.abs(Math.sin(now*.006))*.25;attack=1.5}
-  else{attack-=dt;body.position.z=attack<.3?1.2:0;if(attack<0){attack=2;hp=Math.max(0,hp-10);hands.forEach(h=>buzz(h,1));if(!hp)state='lose'}}}
+  if(d>5){foe.position.x+=dx/d*2.5*dt;foe.position.z+=dz/d*2.5*dt;const q=Math.sin(now*.006);la=[q*.6,-q*.6];aa=[-q*.5,q*.5];body.position.y=Math.abs(q)*.2;attack=1.5}
+  else{attack-=dt;body.position.y=0;const up=attack<.8;aa[1]=up?(attack>.25?-2.7*Math.min(1,(.8-attack)*3):-1.1):0;ea[1]=up&&attack>.25?-1.4:-.1;body.position.z=attack<.25?.8:0;if(attack<0){attack=2;hp=Math.max(0,hp-10);hands.forEach(h=>buzz(h,1));if(!hp)state='lose'}}}
+ legs.forEach((l,i)=>{l.rotation.x=la[i];l.knee.rotation.x=Math.max(0,la[i])*1.2});arms.forEach((a,i)=>{const k=Math.min(1,dt*14);a.rotation.x+=(aa[i]-a.rotation.x)*k;a.elbow.rotation.x+=(ea[i]-a.elbow.rotation.x)*k});
+ const hl=rig.worldToLocal(head.clone()),yaw=Math.atan2(-look.x,-look.z)-rig.rotation.y;me.position.copy(hl);me.rotation.y=yaw;
+ myLegs.forEach((l,i)=>l.rotation.x=Math.sin(walk+i*Math.PI)*.5);rig.updateMatrixWorld(true);
+ for(const h of hands){const side=h.src&&h.src.handedness==='left'?-1:1,sh=V(side*.33,-.33,.15).applyAxisAngle(V(0,1,0),yaw).add(hl),wr=h.g.position,el=sh.clone().lerp(wr,.5).add(V(side*.14,-.16,.08).applyAxisAngle(V(0,1,0),yaw));bone(h.upper,sh,el);bone(h.fore,el,wr)}
  draw();
  const want=rig.worldToLocal(head.clone().addScaledVector(look,S*1.6));want.y+=state==='play'?.35:0;
  panel.position.copy(want);panel.lookAt(head);
