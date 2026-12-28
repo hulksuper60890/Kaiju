@@ -16,7 +16,8 @@ const cam=new T.PerspectiveCamera(75,1,.1,900),rig=new T.Group();rig.scale.setSc
 scene.add(new T.HemisphereLight(0xcfe6ff,0x3a3428,.8));
 const sun=new T.DirectionalLight(0xffdfb0,1);sun.position.set(20,40,10);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50});scene.add(sun);
 function mesh(g,c,p,x=0,y=0,z=0){const m=new T.Mesh(g,new T.MeshStandardMaterial({color:c,roughness:.8}));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
-const box=(w,h,d,c,p,x,y,z)=>mesh(new T.BoxGeometry(w,h,d),c,p,x,y,z);
+function rgeo(w,h,d){const g=new T.BoxGeometry(w,h,d,6,6,6),r=Math.min(w,h,d)*.45,P=g.attributes.position,N=g.attributes.normal,v=new T.Vector3(),c=new T.Vector3();for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i);c.set(Math.max(r-w/2,Math.min(w/2-r,v.x)),Math.max(r-h/2,Math.min(h/2-r,v.y)),Math.max(r-d/2,Math.min(d/2-r,v.z)));v.sub(c).normalize();N.setXYZ(i,v.x,v.y,v.z);v.multiplyScalar(r).add(c);P.setXYZ(i,v.x,v.y,v.z)}return g}
+const box=(w,h,d,c,p,x,y,z)=>mesh(w<=1.8&&d<=1.8?rgeo(w,h,d):new T.BoxGeometry(w,h,d),c,p,x,y,z);
 const cone=(r,h,c,p,x,y,z)=>mesh(new T.ConeGeometry(r,h,6),c,p,x,y,z);
 box(200,1,200,0x454a48,scene,0,-.5,0);
 const houses=[],rocks=[];
@@ -81,8 +82,14 @@ const sparks=[...Array(14)].map(()=>glow(ball(.18,0x9ff4ff,scene,0,-9,0),0x35d9f
 const bolt=box(.3,1,.3,0xffff99,scene,0,-20,0);glow(bolt,0xffff55);
 function solid(p,r){const o=p.clone();for(const b of houses){if(b.userData.fall||o.y>b.geometry.parameters.height+r)continue;const dx=o.x-b.position.x,dz=o.z-b.position.z,e=1.28+r;if(Math.abs(dx)<e&&Math.abs(dz)<e){if(e-Math.abs(dx)<e-Math.abs(dz))o.x=b.position.x+(dx<0?-e:e);else o.z=b.position.z+(dz<0?-e:e)}}
  if(foe.visible&&down<=0&&o.y<foe.position.y+8){const dx=o.x-foe.position.x,dz=o.z-foe.position.z,d=Math.hypot(dx,dz)||.01,e=1.8+r;if(d<e){o.x=foe.position.x+dx/d*e;o.z=foe.position.z+dz/d*e}}return o}
-function spawn(){const c=KINDS[kind][2];body.traverse(m=>{if(m.material&&m.userData.skin!==false){if(m.userData.skin||m.material.color.getHex()===0x7a3d55||m.material.color.getHex()===0x5e2c41){m.userData.skin=true;m.material.color.setHex(c)}}});foe.visible=true;foeHp=100;stun=down=0;special=4;mark=null;fv.set(0,0,0);const l=cam.getWorldDirection(V()).setY(0).normalize(),h=V().setFromMatrixPosition(cam.matrixWorld);foe.position.copy(h).addScaledVector(l,16).setY(12);menu=false}
-function hitMe(n){hp=Math.max(0,hp-n);hands.forEach(h=>buzz(h,1));if(!hp){state='title';foe.visible=false;statue.visible=true;rig.position.set(0,0,0);rig.rotation.set(0,0,0)}}
+const extras=[0,1,2].map(()=>piv(body,0,0,0));
+for(const x of[-1,1]){for(let k=0;k<4;k++)glow(cone(.4,1.3,0xff6a1a,extras[0],x*.6,5.6-k*.8,-1.3),0x802200).rotation.x=-1.2;
+ for(let k=0;k<3;k++)glow(cone(.12,1.3,0x9fd8ff,extras[1],x*(.8+k*.35),7.6-k*.3,0),0x2255aa).rotation.z=-x*(.3+k*.35);
+ const horn=cone(.45,2.2,0xd8ccae,extras[2],x*.9,6.7,1.5);horn.rotation.x=1.3;ball(1,0x55502c,extras[2],x*1.9,5.4,0)}
+const limbs=[...arms,...legs],loose=[];limbs.forEach(l=>l.userData.home={p:l.parent,pos:l.position.clone()});
+function spawn(){limbs.forEach(l=>{l.userData.home.p.add(l);l.position.copy(l.userData.home.pos);l.rotation.set(0,0,0)});loose.length=0;hands.forEach(h=>h.limb=null);extras.forEach((e,i)=>e.visible=i===kind);body.scale.set(kind===2?1.3:1,kind===1?1.2:1,1);const c=KINDS[kind][2];body.traverse(m=>{if(m.material&&m.userData.skin!==false){if(m.userData.skin||m.material.color.getHex()===0x7a3d55||m.material.color.getHex()===0x5e2c41){m.userData.skin=true;m.material.color.setHex(c)}}});foe.visible=true;foeHp=100;stun=down=0;special=4;mark=null;fv.set(0,0,0);const l=cam.getWorldDirection(V()).setY(0).normalize(),h=V().setFromMatrixPosition(cam.matrixWorld);foe.position.copy(h).addScaledVector(l,16).setY(12);menu=false}
+let safe=0;
+function hitMe(n){if(safe>0)return;safe=2;n=Math.ceil(n/2);hp=Math.max(0,hp-n);hands.forEach(h=>buzz(h,1));if(!hp){state='title';foe.visible=false;statue.visible=true;rig.position.set(0,0,0);rig.rotation.set(0,0,0)}}
 // valikko ja näytöt
 const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const cx=cv.getContext('2d'),tex=new T.CanvasTexture(cv);
 const panel=new T.Mesh(new T.PlaneGeometry(1.4,.7),new T.MeshBasicMaterial({map:tex,transparent:true,depthTest:false}));panel.renderOrder=9;rig.add(panel);
@@ -91,26 +98,26 @@ const fv=V();
 function draw(){const key=[state,menu,kind,hp,foeHp,foe.visible,Math.ceil(energy)].join();if(key===shown)return;shown=key;cx.clearRect(0,0,1024,512);cx.textAlign='center';
  const line=(t,y,z=38,c='#fff')=>{cx.fillStyle=c;cx.font='bold '+z+'px sans-serif';cx.fillText(t,512,y)};
  if(state==='title'){cx.fillStyle='#14232bdd';cx.fillRect(0,250,1024,262);line('Piikkiselkä',325,76,'#49e0d0');line('START: paina liipaisinta',400,52);line('A/X ase · B atomihengitys · Y spawn-valikko',465,32)}
- else if(menu){cx.fillStyle='#14232bee';cx.fillRect(0,0,1024,512);line('Spawnaa kaiju',90,60);KINDS.forEach((k,i)=>line((i===kind?'▶ ':'')+k[0]+': '+k[1],200+i*75,40,i===kind?'#49e0d0':'#fff'));line('Oikea sauva: valitse, liipaisin: spawnaa',460,32)}
+ else if(menu){cx.fillStyle='#14232bee';cx.fillRect(0,0,1024,512);line('Spawnaa kaiju',90,60);KINDS.forEach((k,i)=>line((i===kind?'▶ ':'')+k[0]+': '+k[1],200+i*75,40,i===kind?'#49e0d0':'#fff'));line('A, X tai oikea sauva: vaihda. Liipaisin: spawnaa',460,32)}
  else line('Sinä '+hp+(foe.visible?'   '+KINDS[kind][0]+' '+Math.ceil(foeHp):'   Y: spawnaa')+'   Energia '+Math.ceil(energy),60,36);
  tex.needsUpdate=true}
 function start(){state='play';menu=false;statue.visible=false;foe.visible=false;hp=foeHp=100;stun=down=0;fv.set(0,0,0);foe.position.set(0,0,-16);body.rotation.set(0,0,0);rig.position.set(0,0,0);rig.rotation.set(0,0,0);core.visible=true;houses.forEach(b=>{b.userData.fall=false;b.rotation.set(0,0,0);b.position.y=b.geometry.parameters.height/2})}
 const near=p=>foe.visible&&foeHp>0&&Math.hypot(p.x-foe.position.x,p.z-foe.position.z)<2.8&&p.y>foe.position.y-.5&&p.y<foe.position.y+8;
 function buzz(h,s){const a=h.src&&h.src.gamepad&&h.src.gamepad.hapticActuators;if(a&&a[0])a[0].pulse(s,80)}
 function hurt(n){foeHp=Math.max(0,foeHp-n);shake=.5;stun+=n;if(stun>=24||!foeHp){down=3.5;stun=0}}
-function grab(h){if(state!=='play'||h.w)return;const r=rocks.find(m=>m.position.distanceTo(h.pos)<1.6);if(r){h.held=r}else if(near(h.pos)){h.held=foe;shake=.4}buzz(h,.6)}
-function drop(h){const o=h.held;h.held=null;if(!o)return;if(o===foe){fv.copy(h.vel).clampLength(0,30);down=3.5;if(fv.length()>8)hurt(15)}else o.userData.v.copy(h.vel).clampLength(0,40)}
+function grab(h){if(state!=='play'||h.w)return;if(foe.visible){const l=limbs.find(l=>l.parent!==scene&&l.localToWorld(V(0,-.9,0)).distanceTo(h.pos)<2);if(l){h.limb=l;h.from=h.pos.clone();buzz(h,.8);return}}const r=rocks.find(m=>m.position.distanceTo(h.pos)<1.6);if(r){h.held=r}else if(near(h.pos)){h.held=foe;shake=.4}buzz(h,.6)}
+function drop(h){const l=h.limb;h.limb=null;if(l&&l.parent===scene){l.userData.v=h.vel.clone().clampLength(0,30);loose.push(l)}const o=h.held;h.held=null;if(!o)return;if(o===foe){fv.copy(h.vel).clampLength(0,30);down=3.5;if(fv.length()>8)hurt(15)}else o.userData.v.copy(h.vel).clampLength(0,40)}
 let turned=false,prev=performance.now();
 const x0=(g,i)=>g.axes[i]||0;
 function step(){const now=performance.now(),dt=Math.min((now-prev)/1000,.05);prev=now;
  const head=V().setFromMatrixPosition(cam.matrixWorld),look=cam.getWorldDirection(V()).setY(0).normalize();
- for(const h of hands){const local=h.g.position.clone();h.vel.copy(local).sub(h.last).multiplyScalar(S/Math.max(dt,.001)).applyQuaternion(rig.quaternion);h.last.copy(local);h.g.getWorldPosition(h.pos);{const real=h.pos.clone(),fix=solid(real,.35).sub(real);if(h.w>1){const t=h.g.localToWorld(V(0,0,-.7));fix.add(solid(t,.2).sub(t))}h.pos.add(fix);h.vis.position.copy(h.g.worldToLocal(h.pos.clone()))}h.cool-=dt;
+ for(const h of hands){const local=h.g.position.clone();h.vel.copy(local).sub(h.last).multiplyScalar(S/Math.max(dt,.001)).applyQuaternion(rig.quaternion);h.last.copy(local);h.g.getWorldPosition(h.pos);{const real=h.pos.clone(),fix=solid(real,.35).sub(real);if(h.w>1){const t=h.g.localToWorld(V(0,0,-.7));fix.add(solid(t,.2).sub(t))}const tipf=h.g.localToWorld(V(0,0,-.27));fix.add(solid(tipf,.15).sub(tipf));h.pos.add(fix);h.vis.position.copy(h.g.worldToLocal(h.pos.clone()))}h.cool-=dt;
   h.cool2=(h.cool2||0)-dt;const gp=h.src&&h.src.gamepad;let trig=0;if(gp){trig=gp.buttons[0]?gp.buttons[0].value:0;
-   const ab=!!(gp.buttons[4]&&gp.buttons[4].pressed);if(ab&&!h.ab){h.drop=drop(h);h.w=(h.w+1)%6;h.weapons.forEach((w,i)=>w.visible=i===h.w);h.flail.position.copy(h.pos);h.fv.set(0,0,0);buzz(h,.4)}h.ab=ab;
+   const ab=!!(gp.buttons[4]&&gp.buttons[4].pressed);if(ab&&!h.ab&&menu){kind=(kind+1)%3}else if(ab&&!h.ab){h.drop=drop(h);h.w=(h.w+1)%6;h.weapons.forEach((w,i)=>w.visible=i===h.w);h.flail.position.copy(h.pos);h.fv.set(0,0,0);buzz(h,.4)}h.ab=ab;
    if(h.src.handedness==='left'&&Math.hypot(x0(gp,2),x0(gp,3))>.15)walk+=dt*9;const x=gp.axes[2]||0,y=gp.axes[3]||0;
    const b5=!!(gp.buttons[5]&&gp.buttons[5].pressed);if(h.src.handedness==='left'){if(b5&&!h.b5&&state==='play')menu=!menu;h.b5=b5}else{h.breath=b5;if(menu){const x=gp.axes[2]||0;if(Math.abs(x)>.6&&!sel){kind=(kind+(x>0?1:2))%3;sel=true}if(Math.abs(x)<.3)sel=false}}
    if(h.src.handedness==='left'&&state==='play'&&Math.hypot(x,y)>.15){const right=V(-look.z,0,look.x);rig.position.addScaledVector(look,-y*7*dt).addScaledVector(right,x*7*dt)}
-   if(h.src.handedness==='right'){if(Math.abs(x)>.7&&!turned){const a=-Math.sign(x)*Math.PI/6,o=rig.position.clone().sub(head).setY(0);rig.position.add(o.clone().applyAxisAngle(V(0,1,0),a).sub(o));rig.rotation.y+=a;turned=true}if(Math.abs(x)<.3)turned=false}}
+   if(h.src.handedness==='right'){if(!menu&&Math.abs(x)>.7&&!turned){const a=-Math.sign(x)*Math.PI/6,o=rig.position.clone().sub(head).setY(0);rig.position.add(o.clone().applyAxisAngle(V(0,1,0),a).sub(o));rig.rotation.y+=a;turned=true}if(Math.abs(x)<.3)turned=false}}
   if(h.held&&h.held!==foe){h.held.position.copy(h.pos)}
   if(h.held===foe){foe.position.addScaledVector(h.vel,dt);foe.position.y=Math.max(0,foe.position.y)}
   h.fingers.forEach(f=>{f.rotation.x=-trig*1.1;f.tip.rotation.x=-trig*1.2});h.drill.rotation.z+=dt*(trig>.3?30:2);
@@ -127,7 +134,9 @@ function step(){const now=performance.now(),dt=Math.min((now-prev)/1000,.05);pre
  for(const r of rocks){if(hands.some(h=>h.held===r))continue;const v=r.userData.v;v.y-=20*dt;r.position.addScaledVector(v,dt);
   if(state==='play'&&v.length()>10&&near(r.position)){hurt(10);v.multiplyScalar(-.2)}
   if(r.position.y<.6){r.position.y=.6;v.y=Math.abs(v.y)*.3;v.x*=.9;v.z*=.9}}
- const held=hands.some(h=>h.held===foe);
+ for(const h of hands){const l=h.limb;if(!l)continue;if(l.parent!==scene&&h.pos.distanceTo(h.from)>2){scene.attach(l);foeHp=Math.max(0,foeHp-20);down=2.5;buzz(h,1)}if(l.parent===scene)l.position.copy(h.pos)}
+ for(const l of loose){const v=l.userData.v;v.y-=20*dt;l.position.addScaledVector(v,dt);if(l.position.y<.7){l.position.y=.7;v.set(v.x*.8,0,v.z*.8)}}
+ safe-=dt;const held=hands.some(h=>h.held===foe||h.limb);
  if(!held){fv.y-=20*dt;foe.position.addScaledVector(fv,dt);if(foe.position.y<0){if(fv.y<-12&&state==='play')hurt(10);foe.position.y=0;fv.y=0;fv.x*=.9;fv.z*=.9}}
  down-=dt;shake=Math.max(0,shake-dt);
  const lying=down>0||(foe.visible&&foeHp<=0);
@@ -138,7 +147,7 @@ function step(){const now=performance.now(),dt=Math.min((now-prev)/1000,.05);pre
  if(state==='play'&&!menu&&foe.visible&&!lying&&!held&&foe.position.y<.1){const dx=head.x-foe.position.x,dz=head.z-foe.position.z,d=Math.hypot(dx,dz);foe.rotation.y=Math.atan2(dx,dz);
   if(d>5){foe.position.x+=dx/d*2.5*dt;foe.position.z+=dz/d*2.5*dt;const q=Math.sin(now*.006);la=[q*.6,-q*.6];aa=[-q*.5,q*.5];body.position.y=Math.abs(q)*.2;attack=1.5}
   else{attack-=dt;body.position.y=0;const up=attack<.8;aa[1]=up?(attack>.25?-2.7*Math.min(1,(.8-attack)*3):-1.1):0;ea[1]=up&&attack>.25?-1.4:-.1;body.position.z=attack<.25?.8:0;if(attack<0){attack=2;hitMe(10)}}}
- legs.forEach((l,i)=>{l.rotation.x=la[i];l.knee.rotation.x=Math.max(0,la[i])*1.2});arms.forEach((a,i)=>{const k=Math.min(1,dt*14);a.rotation.x+=(aa[i]-a.rotation.x)*k;a.elbow.rotation.x+=(ea[i]-a.elbow.rotation.x)*k});
+ legs.forEach((l,i)=>{if(l.parent===scene)return;l.rotation.x=la[i];l.knee.rotation.x=Math.max(0,la[i])*1.2});arms.forEach((a,i)=>{if(a.parent===scene)return;const k=Math.min(1,dt*14);a.rotation.x+=(aa[i]-a.rotation.x)*k;a.elbow.rotation.x+=(ea[i]-a.elbow.rotation.x)*k});
  const hl=rig.worldToLocal(head.clone()),yaw=Math.atan2(-look.x,-look.z)-rig.rotation.y;me.position.copy(hl);me.rotation.y=yaw;
  myLegs.forEach((l,i)=>l.rotation.x=Math.sin(walk+i*Math.PI)*.5);rig.updateMatrixWorld(true);
  for(const h of hands){const side=h.src&&h.src.handedness==='left'?-1:1,sh=V(side*.33,-.33,.15).applyAxisAngle(V(0,1,0),yaw).add(hl),wr=rig.worldToLocal(h.pos.clone()),el=sh.clone().lerp(wr,.5).add(V(side*.14,-.16,.08).applyAxisAngle(V(0,1,0),yaw));bone(h.upper,sh,el);bone(h.fore,el,wr)}
